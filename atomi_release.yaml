@@ -28,17 +28,11 @@ plugins:
   - module: "@semantic-release/exec"
     config:
       prepareCmd: ./scripts/ci/publish.sh ${nextRelease.version}
-  - module: "@semantic-release/git"
-    config:
-      message: "release: ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"
-      assets:
-        - chart/**/*.*
-        - Changelog.md
-  - module: "semantic-release-major-tag"
-    config:
-      customTags:
-        - "v${major}"
-        - "v${major}.${minor}"
+  # No @semantic-release/git: a release commit to main needs an org-owner token to pass the
+  # DevelopRule ruleset. Releases are tags + GitHub Releases only, cut with the job's
+  # GITHUB_TOKEN (security audit A6); the files the steps above rewrite stay in the runner.
+  # No semantic-release-major-tag: it force-moves v<major>/v<major>.<minor>, which a
+  # GITHUB_TOKEN may not do across a .github/workflows change. Those tags stay put.
   - module: "@semantic-release/github"
 
 # Helm
