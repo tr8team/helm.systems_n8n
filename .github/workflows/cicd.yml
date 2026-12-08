@@ -23,7 +23,9 @@ jobs:
     needs:
       - Pre-commit
     name: Release
-    if: github.ref == 'refs/heads/main'
+    # event_name too: a pull_request run created just after its PR merged carries
+    # GITHUB_REF=refs/heads/main (tr8team/gotradeindo run 41820418170).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on:
       - nscloud-ubuntu-22.04-arm64-2x4-with-cache
       - nscloud-cache-size-50gb
@@ -34,14 +36,12 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      # setup-nix ignores `token`/`fetch-depth` inputs, so its internal checkout leaves
-      # the default GITHUB_TOKEN as the push credential — which the org ruleset's
-      # "changes must be made through a pull request" rule rejects on main. Check out
-      # explicitly with the release PAT (org-admin, ruleset bypass actor) instead.
-      - name: Checkout with release token
+      # The release pushes only a tag and its notes ref and commits nothing to main, so the
+      # job's own GITHUB_TOKEN is enough and the org-owner PAT is not needed (security audit
+      # A6). Check out with full history here; setup-nix skips its own checkout.
+      - name: Checkout
         uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GH_TOKEN_SEMANTIC_RELEASE }}
           fetch-depth: 0
 
       - name: Configure git identity for semantic-release
@@ -58,6 +58,6 @@ jobs:
 
       - name: Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN_SEMANTIC_RELEASE }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NIXPKGS_ALLOW_UNFREE: "1"
         run: nix develop .#cd -c scripts/ci/release.sh
